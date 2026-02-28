@@ -3,8 +3,10 @@ from __future__ import annotations
 from shutil import which
 
 from cdc.core.output import (
+    ANSI_BOLD,
     ANSI_CYAN,
     ANSI_GREEN,
+    ANSI_MAGENTA,
     ANSI_RED,
     ANSI_YELLOW,
     colorize,
@@ -16,7 +18,7 @@ from cdc.parsers.nmap_parser import parse_open_ports
 
 
 def build_nmap_cmd(target: Target) -> list[str]:
-    return ["nmap", "-sV", "-Pn", target.target_host]
+    return ["nmap", "-Pn", target.target_host]
 
 
 def ensure_nmap_available() -> None:
@@ -40,7 +42,8 @@ def run_nmap(
         for target in targets
     ]
 
-    print_execution_overview(specs=specs, testrun=testrun, max_workers=max_workers)
+    example_cmd = " ".join(specs[0].cmd) if specs else "nmap -Pn <target>"
+    print(f"Starting nmap - {example_cmd}")
 
     if testrun:
         print(f"{tag('testrun', ANSI_YELLOW)} Commands that would execute:")
@@ -53,34 +56,12 @@ def run_nmap(
             print(f"{tag('testrun', ANSI_YELLOW)} {prefix} -> {' '.join(spec.cmd)}")
         return 0
 
+    if max_workers is not None:
+        print(f"{tag('nmap', ANSI_CYAN)} workers={max_workers}")
+
     ensure_nmap_available()
     results = run_tasks(specs, max_workers=max_workers)
     return handle_results(results)
-
-
-def print_execution_overview(
-    specs: list[TaskSpec],
-    testrun: bool,
-    max_workers: int | None,
-) -> None:
-    linux_count = sum(1 for spec in specs if spec.os_group == "linux")
-    windows_count = sum(1 for spec in specs if spec.os_group == "windows")
-    teams = sorted({spec.team_id for spec in specs if spec.team_id is not None})
-    team_str = ",".join(str(team) for team in teams) if teams else "none"
-    mode = "testrun" if testrun else "execute"
-    worker_str = str(max_workers) if max_workers is not None else "auto"
-
-    print(
-        f"{tag('overview', ANSI_CYAN)} module={colorize('nmap', ANSI_CYAN)} mode={mode} targets={len(specs)} "
-        f"linux={linux_count} windows={windows_count} teams={team_str} workers={worker_str}"
-    )
-    for spec in specs:
-        target_desc = (
-            f"team={spec.team_id} os={spec.os_group} label={spec.raw_host} target={spec.target_host}"
-            if spec.team_id is not None
-            else f"os={spec.os_group} target={spec.target_host}"
-        )
-        print(f"{tag('overview', ANSI_CYAN)} {target_desc} cmd={' '.join(spec.cmd)}")
 
 
 def handle_results(results: list[TaskResult]) -> int:
@@ -90,19 +71,29 @@ def handle_results(results: list[TaskResult]) -> int:
         findings = parse_open_ports(result.stdout)
         findings_sorted = sorted(findings, key=lambda f: (f.port, f.protocol))
         port_tokens = [
-            f"{finding.port}/{finding.protocol}" for finding in findings_sorted
+            format_port_token(finding.port, finding.protocol)
+            for finding in findings_sorted
         ]
-        ports_str = " ".join(port_tokens) if port_tokens else "no-open-ports"
+        ports_str = (
+            " ".join(port_tokens)
+            if port_tokens
+            else colorize("no-open-ports", ANSI_YELLOW)
+        )
 
         prefix_parts = [f"host={result.target_host}"]
         if result.team_id is not None:
             prefix_parts.insert(0, f"team={result.team_id}")
             prefix_parts.insert(1, f"label={result.raw_host}")
-        print(f"{tag('nmap', ANSI_CYAN)} {' '.join(prefix_parts)} {ports_str}")
+
+        host_text = colorize(result.target_host, f"{ANSI_BOLD}{ANSI_CYAN}")
+        prefix = " ".join(prefix_parts[:-1])
+        if prefix:
+            prefix = f"{prefix} "
+        print(f"{tag('nmap', ANSI_CYAN)} {prefix}{host_text} {ports_str}")
 
         if result.stderr:
             for line in result.stderr.splitlines():
-                print(f"{tag('stderr', ANSI_RED)} host={result.target_host} {line}")
+                print(f"{tag('stderr', ANSI_RED)} {result.target_host} {line}")
 
         if result.returncode != 0:
             failed += 1
@@ -113,3 +104,10 @@ def handle_results(results: list[TaskResult]) -> int:
         f"{len(results) - failed} succeeded, {failed} failed"
     )
     return 1 if failed else 0
+
+
+def format_port_token(port: int, protocol: str) -> str:
+    token = f"{port}/{protocol}"
+    if protocol == "udp":
+        return colorize(token, ANSI_MAGENTA)
+    return colorize(token, ANSI_GREEN)
