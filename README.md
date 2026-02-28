@@ -39,13 +39,13 @@ Typical loop:
 1. Activate venv: `source .venv/bin/activate`
 2. Edit files under `src/cdc/...`
 3. Optional syntax check: `python -m compileall src`
-4. Run command: `cdc --nmap --team 1-2 --testrun`
+4. Run command: `cdc nmap --team 1-2 --testrun`
 
 Re-run `python -m pip install -e .` only when `pyproject.toml` or dependencies change.
 
 Current command support:
 
-- `--nmap`
+- `nmap`
 - `--team`
 - `--linux`
 - `--windows`

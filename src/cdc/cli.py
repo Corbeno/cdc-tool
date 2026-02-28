@@ -12,20 +12,6 @@ from cdc.db.store import init_db
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cdc", description="CDC red-team helper CLI")
     parser.add_argument(
-        "--nmap", action="store_true", help="Run nmap against resolved targets"
-    )
-    parser.add_argument(
-        "--team",
-        type=str,
-        help="Team selector: single/list/range/mixed (e.g. 1-5,8,10-12)",
-    )
-    parser.add_argument(
-        "--linux", type=str, help="Linux target labels/hosts: comma-separated"
-    )
-    parser.add_argument(
-        "--windows", type=str, help="Windows target labels/hosts: comma-separated"
-    )
-    parser.add_argument(
         "--set-linux",
         type=str,
         help="Persist default Linux labels/hosts (comma-separated)",
@@ -36,16 +22,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="Persist default Windows labels/hosts (comma-separated)",
     )
     parser.add_argument(
-        "--testrun",
-        action="store_true",
-        help="Print resolved commands without executing",
-    )
-    parser.add_argument(
         "--max-workers",
         type=int,
         default=None,
         help="Override process worker count",
     )
+
+    subparsers = parser.add_subparsers(dest="command")
+    nmap_parser = subparsers.add_parser(
+        "nmap", help="Run nmap against resolved targets"
+    )
+    nmap_parser.add_argument(
+        "--team",
+        type=str,
+        help="Team selector: single/list/range/mixed (e.g. 1-5,8,10-12)",
+    )
+    nmap_parser.add_argument(
+        "--linux", type=str, help="Linux target labels/hosts: comma-separated"
+    )
+    nmap_parser.add_argument(
+        "--windows", type=str, help="Windows target labels/hosts: comma-separated"
+    )
+    nmap_parser.add_argument(
+        "--testrun",
+        action="store_true",
+        help="Print resolved commands without executing",
+    )
+
     return parser
 
 
@@ -60,11 +63,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[config] windows={','.join(updated['windows_hosts']) or '(empty)'}")
         return 0
 
-    actions = [args.nmap]
-    if sum(1 for flag in actions if flag) != 1:
-        parser.error(
-            "Select exactly one action flag (currently only --nmap is supported)"
-        )
+    if args.command != "nmap":
+        parser.error("Select a command (currently: nmap)")
 
     teams: list[int] | None = None
     if args.team:
