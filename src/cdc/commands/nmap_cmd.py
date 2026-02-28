@@ -41,9 +41,10 @@ def run_nmap(
         )
         for target in targets
     ]
+    specs = sorted(specs, key=task_spec_sort_key)
 
     example_cmd = " ".join(specs[0].cmd) if specs else "nmap -Pn <target>"
-    print(f"Starting nmap - {example_cmd}")
+    print(f"{example_cmd}")
 
     if testrun:
         print(f"{tag('testrun', ANSI_YELLOW)} Commands that would execute:")
@@ -57,7 +58,7 @@ def run_nmap(
         return 0
 
     if max_workers is not None:
-        print(f"{tag('nmap', ANSI_CYAN)} workers={max_workers}")
+        print(f"workers={max_workers}")
 
     ensure_nmap_available()
     results = run_tasks(specs, max_workers=max_workers)
@@ -67,7 +68,9 @@ def run_nmap(
 def handle_results(results: list[TaskResult]) -> int:
     failed = 0
 
-    for result in results:
+    ordered_results = sorted(results, key=task_result_sort_key)
+
+    for result in ordered_results:
         findings = parse_open_ports(result.stdout)
         findings_sorted = sorted(findings, key=lambda f: (f.port, f.protocol))
         port_tokens = [
@@ -89,7 +92,7 @@ def handle_results(results: list[TaskResult]) -> int:
         prefix = " ".join(prefix_parts[:-1])
         if prefix:
             prefix = f"{prefix} "
-        print(f"{tag('nmap', ANSI_CYAN)} {prefix}{host_text} {ports_str}")
+        print(f"{prefix}{host_text} {ports_str}")
 
         if result.stderr:
             for line in result.stderr.splitlines():
@@ -100,10 +103,27 @@ def handle_results(results: list[TaskResult]) -> int:
 
     summary_color = ANSI_RED if failed else ANSI_GREEN
     print(
-        f"{tag('nmap', summary_color)} Completed {len(results)} target(s): "
+        f"Completed {len(results)} target(s): "
         f"{len(results) - failed} succeeded, {failed} failed"
     )
     return 1 if failed else 0
+
+
+def task_spec_sort_key(spec: TaskSpec) -> tuple[int, int, str, str]:
+    team_rank = spec.team_id if spec.team_id is not None else 10**9
+    team_missing = 1 if spec.team_id is None else 0
+    return (team_missing, team_rank, spec.raw_host.lower(), spec.target_host.lower())
+
+
+def task_result_sort_key(result: TaskResult) -> tuple[int, int, str, str]:
+    team_rank = result.team_id if result.team_id is not None else 10**9
+    team_missing = 1 if result.team_id is None else 0
+    return (
+        team_missing,
+        team_rank,
+        result.raw_host.lower(),
+        result.target_host.lower(),
+    )
 
 
 def format_port_token(port: int, protocol: str) -> str:
