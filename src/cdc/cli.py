@@ -1,31 +1,17 @@
 from __future__ import annotations
+from argparse import ArgumentParser, Namespace
 
 from cdc.commands.nmap_cmd import run_nmap
 from cdc.core.arg_parser import build_parser
 from cdc.core.config_store import load_targets, parse_host_list, save_targets
-from cdc.core.target_resolver import resolve_targets
+from cdc.core.target_resolver import Target, resolve_targets
 from cdc.core.team_parser import parse_team_expr
 from cdc.db.store import init_db
 
-
-def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
-    if args.set_linux is not None or args.set_windows is not None:
-        updated = save_targets(args.set_linux, args.set_windows)
-        print("[config] Saved target defaults")
-        print(f"[config] linux={','.join(updated['linux_hosts']) or '(empty)'}")
-        print(f"[config] windows={','.join(updated['windows_hosts']) or '(empty)'}")
-        return 0
-
-    if args.command != "nmap":
-        parser.error("Select a command (currently: nmap)")
-
+def get_targets(parser: ArgumentParser, args: Namespace) -> list[Target]:
     team_expr = getattr(args, "team", None)
     linux_expr = getattr(args, "linux", None)
     windows_expr = getattr(args, "windows", None)
-    testrun = bool(getattr(args, "testrun", False))
 
     teams: list[int] | None = None
     if team_expr:
@@ -47,12 +33,32 @@ def main(argv: list[str] | None = None) -> int:
         )
     except ValueError as exc:
         parser.error(str(exc))
+    
+    return targets
 
-    if not testrun:
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    
+    if args.set_linux is not None or args.set_windows is not None:
+        updated = save_targets(args.set_linux, args.set_windows)
+        print("[config] Saved target defaults")
+        print(f"[config] linux={','.join(updated['linux_hosts']) or '(empty)'}")
+        print(f"[config] windows={','.join(updated['windows_hosts']) or '(empty)'}")
+        return 0
+    
+    targets = get_targets(parser, args)
+    is_testrun = bool(getattr(args, "testrun", False))
+
+
+    if not is_testrun:
         init_db()
 
-    return run_nmap(targets=targets, testrun=testrun, max_workers=args.max_workers)
-
+    if args.command == "nmap":
+        return run_nmap(targets=targets, testrun=is_testrun, max_workers=args.max_workers)
+    else:
+        parser.error(f"Unknown command {args.command}")    
 
 if __name__ == "__main__":
     raise SystemExit(main())
