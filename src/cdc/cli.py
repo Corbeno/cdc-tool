@@ -1,55 +1,11 @@
 from __future__ import annotations
 
-import argparse
-
 from cdc.commands.nmap_cmd import run_nmap
+from cdc.core.arg_parser import build_parser
 from cdc.core.config_store import load_targets, parse_host_list, save_targets
 from cdc.core.target_resolver import resolve_targets
 from cdc.core.team_parser import parse_team_expr
 from cdc.db.store import init_db
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="cdc", description="CDC red-team helper CLI")
-    parser.add_argument(
-        "--set-linux",
-        type=str,
-        help="Persist default Linux labels/hosts (comma-separated)",
-    )
-    parser.add_argument(
-        "--set-windows",
-        type=str,
-        help="Persist default Windows labels/hosts (comma-separated)",
-    )
-    parser.add_argument(
-        "--max-workers",
-        type=int,
-        default=None,
-        help="Override process worker count",
-    )
-
-    subparsers = parser.add_subparsers(dest="command")
-    nmap_parser = subparsers.add_parser(
-        "nmap", help="Run nmap against resolved targets"
-    )
-    nmap_parser.add_argument(
-        "--team",
-        type=str,
-        help="Team selector: single/list/range/mixed (e.g. 1-5,8,10-12)",
-    )
-    nmap_parser.add_argument(
-        "--linux", type=str, help="Linux target labels/hosts: comma-separated"
-    )
-    nmap_parser.add_argument(
-        "--windows", type=str, help="Windows target labels/hosts: comma-separated"
-    )
-    nmap_parser.add_argument(
-        "--testrun",
-        action="store_true",
-        help="Print resolved commands without executing",
-    )
-
-    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,15 +22,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.command != "nmap":
         parser.error("Select a command (currently: nmap)")
 
+    team_expr = getattr(args, "team", None)
+    linux_expr = getattr(args, "linux", None)
+    windows_expr = getattr(args, "windows", None)
+    testrun = bool(getattr(args, "testrun", False))
+
     teams: list[int] | None = None
-    if args.team:
+    if team_expr:
         try:
-            teams = parse_team_expr(args.team)
+            teams = parse_team_expr(team_expr)
         except ValueError as exc:
             parser.error(str(exc))
 
-    linux_hosts = parse_host_list(args.linux)
-    windows_hosts = parse_host_list(args.windows)
+    linux_hosts = parse_host_list(linux_expr)
+    windows_hosts = parse_host_list(windows_expr)
     defaults = load_targets()
 
     try:
@@ -87,10 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         parser.error(str(exc))
 
-    if not args.testrun:
+    if not testrun:
         init_db()
 
-    return run_nmap(targets=targets, testrun=args.testrun, max_workers=args.max_workers)
+    return run_nmap(targets=targets, testrun=testrun, max_workers=args.max_workers)
 
 
 if __name__ == "__main__":
