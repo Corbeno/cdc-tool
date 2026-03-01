@@ -5,9 +5,9 @@ from cdc.commands.nmap_cmd import run_nmap
 from cdc.commands.ssh_cmd import run_ssh
 from cdc.core.arg_parser import build_parser
 from cdc.core.config_store import load_targets, parse_host_list, save_targets
+from cdc.core.credentials import resolve_credentials
 from cdc.core.target_resolver import Target, resolve_targets
 from cdc.core.team_parser import parse_team_expr
-from cdc.db.store import init_db
 
 
 def get_targets(parser: ArgumentParser, args: Namespace) -> list[Target]:
@@ -49,27 +49,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[config] linux={','.join(updated['linux_hosts']) or '(empty)'}")
         print(f"[config] windows={','.join(updated['windows_hosts']) or '(empty)'}")
         return 0
-    
+
     targets = get_targets(parser, args)
+    credentials = resolve_credentials(
+        username=args.username,
+        password=args.password,
+        creds_file=args.creds_file,
+    )
     is_testrun = bool(getattr(args, "testrun", False))
-    
-    # TODO probably not keeping the DB - not sure yet
-    if not is_testrun:
-        init_db()
 
     if args.command == "nmap":
         return run_nmap(
             targets=targets, testrun=is_testrun, max_workers=args.max_workers
         )
     if args.command == "ssh":
-        return run_ssh(
-            targets=targets,
-            username=args.username,
-            password=args.password,
-            port=args.port,
-            testrun=is_testrun,
-            max_workers=args.max_workers,
-        )
+        try:
+            return run_ssh(
+                targets=targets,
+                credentials=credentials,
+                port=args.port,
+                testrun=is_testrun,
+                max_workers=args.max_workers,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
     else:
         parser.error(f"Unknown command {args.command}")
 

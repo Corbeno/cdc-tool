@@ -5,6 +5,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from importlib import import_module
 
+from cdc.core.credentials import Credential
 from cdc.core.output import ANSI_BOLD, ANSI_CYAN, ANSI_GREEN, ANSI_YELLOW, colorize, tag
 from cdc.core.target_resolver import Target
 
@@ -15,8 +16,7 @@ class SSHSpec:
     raw_host: str
     team_id: int | None
     target_host: str
-    username: str
-    password: str
+    credentials: list[Credential]
     port: int
 
 
@@ -26,8 +26,8 @@ class SSHResult:
     raw_host: str
     team_id: int | None
     target_host: str
-    username: str
-    password: str
+    username: str | None
+    password: str | None
     port: int
     success: bool
     error: str | None
@@ -35,8 +35,7 @@ class SSHResult:
 
 def run_ssh(
     targets: list[Target],
-    username: str,
-    password: str,
+    credentials: list[Credential],
     port: int,
     testrun: bool,
     max_workers: int | None = None,
@@ -47,8 +46,7 @@ def run_ssh(
             raw_host=target.raw_host,
             team_id=target.team_id,
             target_host=target.target_host,
-            username=username,
-            password=password,
+            credentials=credentials,
             port=port,
         )
         for target in targets
@@ -60,7 +58,7 @@ def run_ssh(
         for spec in specs:
             print(
                 f"{tag('testrun', ANSI_YELLOW)} "
-                f"target={spec.target_host} user={spec.username} port={spec.port}"
+                f"target={spec.target_host} port={spec.port} creds={len(spec.credentials)}"
             )
         return 0
 
@@ -100,43 +98,48 @@ def run_one_ssh(spec: SSHSpec) -> SSHResult:
 
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    try:
-        client.connect(
-            hostname=spec.target_host,
-            port=spec.port,
-            username=spec.username,
-            password=spec.password,
-            timeout=5,
-            auth_timeout=5,
-            banner_timeout=5,
-            look_for_keys=False,
-            allow_agent=False,
-        )
-        return SSHResult(
-            os_group=spec.os_group,
-            raw_host=spec.raw_host,
-            team_id=spec.team_id,
-            target_host=spec.target_host,
-            username=spec.username,
-            password=spec.password,
-            port=spec.port,
-            success=True,
-            error=None,
-        )
-    except Exception as exc:
-        return SSHResult(
-            os_group=spec.os_group,
-            raw_host=spec.raw_host,
-            team_id=spec.team_id,
-            target_host=spec.target_host,
-            username=spec.username,
-            password=spec.password,
-            port=spec.port,
-            success=False,
-            error=str(exc),
-        )
-    finally:
-        client.close()
+    last_error = "all credentials failed"
+
+    for cred in spec.credentials:
+        try:
+            client.connect(
+                hostname=spec.target_host,
+                port=spec.port,
+                username=cred.username,
+                password=cred.password,
+                timeout=5,
+                auth_timeout=5,
+                banner_timeout=5,
+                look_for_keys=False,
+                allow_agent=False,
+            )
+            return SSHResult(
+                os_group=spec.os_group,
+                raw_host=spec.raw_host,
+                team_id=spec.team_id,
+                target_host=spec.target_host,
+                username=cred.username,
+                password=cred.password,
+                port=spec.port,
+                success=True,
+                error=None,
+            )
+        except Exception as exc:
+            last_error = str(exc)
+        finally:
+            client.close()
+
+    return SSHResult(
+        os_group=spec.os_group,
+        raw_host=spec.raw_host,
+        team_id=spec.team_id,
+        target_host=spec.target_host,
+        username=None,
+        password=None,
+        port=spec.port,
+        success=False,
+        error=last_error,
+    )
 
 
 def handle_ssh_results(results: list[SSHResult]) -> int:
@@ -152,8 +155,8 @@ def handle_ssh_results(results: list[SSHResult]) -> int:
             else ""
         )
         host_text = colorize(result.target_host, f"{ANSI_BOLD}{ANSI_CYAN}")
-        user_text = colorize(result.username, ANSI_GREEN)
-        pass_text = colorize(result.password, ANSI_YELLOW)
+        user_text = colorize(result.username or "", ANSI_GREEN)
+        pass_text = colorize(result.password or "", ANSI_YELLOW)
         print(f"{prefix}{host_text} user={user_text} pass={pass_text}")
         success_count += 1
 

@@ -8,10 +8,11 @@ Install (pipx from GitHub):
 pipx install "git+https://github.com/corbeno/cdc-tool.git"
 ```
 
-## Dev Setup
+## Dev Setup - or if you don't want to use pipx
 
 ```bash
-cd ~/cdc-tool
+git clone https://github.com/corbeno/cdc-tool.git
+cd cdc-tool
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -U pip
@@ -53,3 +54,36 @@ Current command support:
 - `--set-linux`
 - `--set-windows`
 - `--testrun`
+
+SSH creds file format (`--creds`) uses one `username:password` pair per line.
+
+## SSH usage
+
+Single credential:
+
+```bash
+cdc ssh --team 1 --linux db --user root --password cdc
+```
+
+Shorthand aliases:
+
+```bash
+cdc ssh --team 1 --linux db -u root -p cdc
+```
+
+`--username` works as an alias for `--user`.
+
+Creds file mode:
+
+```bash
+cdc ssh --linux 192.168.1.19 --creds testcreds.txt
+```
+
+Use either `--creds` or `--user/--password` (not both).
+
+Creds file format:
+
+```text
+root:cdc
+admin:pass123
+```

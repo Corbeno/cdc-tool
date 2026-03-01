@@ -69,7 +69,6 @@ def build_parser() -> argparse.ArgumentParser:
         "-u",
         dest="username",
         type=str,
-        required=True,
         help="SSH username",
     )
     ssh_parser.add_argument(
@@ -77,8 +76,13 @@ def build_parser() -> argparse.ArgumentParser:
         "-p",
         dest="password",
         type=str,
-        required=True,
         help="SSH password",
+    )
+    ssh_parser.add_argument(
+        "--creds",
+        dest="creds_file",
+        type=str,
+        help="Path to creds file (username:password per line)",
     )
     ssh_parser.add_argument(
         "--port",
