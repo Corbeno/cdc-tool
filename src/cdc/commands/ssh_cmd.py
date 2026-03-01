@@ -40,6 +40,10 @@ def run_ssh(
     testrun: bool,
     max_workers: int | None = None,
 ) -> int:
+    if len(credentials) == 0:
+        print("No credentials specified")
+        return 0
+    
     specs = [
         SSHSpec(
             os_group=target.os_group,
@@ -56,10 +60,11 @@ def run_ssh(
     if testrun:
         print(f"{tag('testrun', ANSI_YELLOW)} Commands that would execute:")
         for spec in specs:
-            print(
-                f"{tag('testrun', ANSI_YELLOW)} "
-                f"target={spec.target_host} port={spec.port} creds={len(spec.credentials)}"
-            )
+            for cred in credentials:
+                print(
+                    f"{tag('testrun', ANSI_YELLOW)} "
+                    f"target={spec.raw_host} port={spec.port} user={cred.username} pass={cred.password}"
+                )
         return 0
 
     ensure_paramiko_available()
