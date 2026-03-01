@@ -52,9 +52,9 @@ def main(argv: list[str] | None = None) -> int:
 
     targets = get_targets(parser, args)
     credentials = resolve_credentials(
-        username=args.username,
-        password=args.password,
-        creds_file=args.creds_file,
+        username=getattr(args, "username", None),
+        password=getattr(args, "password", None),
+        creds_file=getattr(args, "cred_file", None),
     )
     is_testrun = bool(getattr(args, "testrun", False))
 

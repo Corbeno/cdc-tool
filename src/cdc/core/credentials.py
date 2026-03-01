@@ -19,6 +19,9 @@ def resolve_credentials(
     password = password.strip() if isinstance(password, str) else None
     creds_file = creds_file.strip() if isinstance(creds_file, str) else None
 
+    if not username and not password and not creds_file:
+        return list()
+
     if creds_file and (username or password):
         raise ValueError("Provide either --creds OR (--user/--password)")
 
