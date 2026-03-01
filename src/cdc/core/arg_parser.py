@@ -61,4 +61,30 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_targeting_args(nmap_parser)
 
+    ssh_parser = subparsers.add_parser("ssh", help="Attempt SSH auth on targets")
+    _add_targeting_args(ssh_parser)
+    ssh_parser.add_argument(
+        "--user",
+        "--username",
+        "-u",
+        dest="username",
+        type=str,
+        required=True,
+        help="SSH username",
+    )
+    ssh_parser.add_argument(
+        "--password",
+        "-p",
+        dest="password",
+        type=str,
+        required=True,
+        help="SSH password",
+    )
+    ssh_parser.add_argument(
+        "--port",
+        type=int,
+        default=22,
+        help="SSH port (default: 22)",
+    )
+
     return parser

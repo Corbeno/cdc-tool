@@ -46,6 +46,7 @@ Re-run `python -m pip install -e .` only when `pyproject.toml` or dependencies c
 Current command support:
 
 - `nmap`
+- `ssh`
 - `--team`
 - `--linux`
 - `--windows`
